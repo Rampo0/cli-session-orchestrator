@@ -55,7 +55,7 @@ process.on('SIGTERM', () => {
 });
 
 // Start server (localhost only for security)
-const PORT = process.env.PORT || 3000;
+const PORT = Number(process.env.PORT) || 3000;
 server.listen(PORT, '127.0.0.1', () => {
   console.log(`[Server] Running on http://localhost:${PORT}`);
   console.log(`[Server] WebSocket available at ws://localhost:${PORT}`);
