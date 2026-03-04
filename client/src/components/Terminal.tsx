@@ -30,7 +30,7 @@ export const Terminal = forwardRef<TerminalHandle, TerminalProps>(
           background: '#1e1e1e',
           foreground: '#ffffff',
           cursor: '#ffffff',
-          selection: 'rgba(255, 255, 255, 0.3)'
+          selectionBackground: 'rgba(255, 255, 255, 0.3)'
         },
         scrollback: 10000
       });
