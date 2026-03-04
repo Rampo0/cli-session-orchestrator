@@ -11,15 +11,14 @@ interface TerminalProps {
   onResize: (cols: number, rows: number) => void;
 }
 
-export const Terminal = forwardRef<TerminalHandle, TerminalProps>(
+export const Terminal = forwardRef<XTerm, TerminalProps>(
   ({ onInput, onResize }, ref) => {
-    const terminalRef = useRef<HTMLDivElement>(null);
     const xtermRef = useRef<XTerm | null>(null);
     const fitAddonRef = useRef<FitAddon | null>(null);
     const sessionId = useSessionStore(state => state.sessionId);
 
     useEffect(() => {
-      if (!terminalRef.current || xtermRef.current) return;
+      if (!ref.current || xtermRef.current) return;
 
       // Create terminal
       const xterm = new XTerm({
@@ -43,7 +42,7 @@ export const Terminal = forwardRef<TerminalHandle, TerminalProps>(
       xterm.loadAddon(webLinksAddon);
 
       // Open terminal
-      xterm.open(terminalRef.current);
+      xterm.open(ref.current);
       fitAddon.fit();
 
       // Handle input
@@ -56,7 +55,6 @@ export const Terminal = forwardRef<TerminalHandle, TerminalProps>(
         fitAddon.fit();
         onResize(xterm.cols, xterm.rows);
       };
-
       window.addEventListener('resize', handleResize);
 
       // Store refs
@@ -74,8 +72,8 @@ export const Terminal = forwardRef<TerminalHandle, TerminalProps>(
 
     // Focus terminal when session is ready
     useEffect(() => {
-      if (sessionId && xtermRef.current) {
-        xtermRef.current.focus();
+      if (sessionId && ref.current) {
+        ref.current.focus();
       }
     }, [sessionId]);
 
@@ -86,9 +84,9 @@ export const Terminal = forwardRef<TerminalHandle, TerminalProps>(
           xtermRef.current.write(data);
         }
       }
-    }), []);
+    }));
 
-    return <div ref={terminalRef} style={{ width: '100%', height: '100%' }} />;
+    return <div ref={ref} style={{ width: '100%', height: '100%' }} />;
   }
 );
 

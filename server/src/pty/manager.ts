@@ -1,5 +1,8 @@
 // server/src/pty/manager.ts
 import * as pty from 'node-pty';
+import * as os from 'os';
+import * as path from 'path';
+import { existsSync } from 'fs';
 import { v4 as uuidv4 } from 'uuid';
 import { Session } from '../session/types';
 import { SessionStore } from '../session/store';
@@ -10,27 +13,55 @@ export class PTYManager {
   createSession(shell: string, cwd: string): Session {
     const sessionId = uuidv4();
 
-    // Spawn PTY process
-    const ptyProcess = pty.spawn(shell, [], {
-      name: 'xterm-256color',
-      cols: 80,
-      rows: 24,
-      cwd: cwd,
-      env: process.env as { [key: string]: string }
-    });
+    // Expand ~ to home directory
+    const expandedCwd = cwd.startsWith('~')
+      ? path.join(os.homedir(), cwd.slice(1))
+      : cwd;
+
+    // Detect available shell (fallback to sh if zsh/bash not found)
+    let actualShell = shell;
+    if (!existsSync(shell)) {
+      // Try common shells
+      const shells = ['/bin/zsh', '/bin/bash', '/bin/sh'];
+      actualShell = shells.find(s => existsSync(s)) || '/bin/sh';
+      console.log(`[PTY] Shell ${shell} not found, using ${actualShell}`);
+    }
+
+    console.log(`[PTY] Creating session with shell: ${actualShell}, cwd: ${expandedCwd}`);
+
+    let ptyProcess;
+    try {
+      // Spawn PTY process
+      ptyProcess = pty.spawn(actualShell, [], {
+        name: 'xterm-256color',
+        cols: 80,
+        rows: 24,
+        cwd: expandedCwd,
+        env: {
+          ...process.env,
+          TERM: 'xterm-256color',
+          HOME: os.homedir(),
+          USER: os.userInfo().username,
+          SHELL: actualShell
+        } as { [key: string]: string }
+      });
+    } catch (error) {
+      console.error('[PTY] Failed to spawn PTY:', error);
+      throw error;
+    }
 
     const session: Session = {
       id: sessionId,
       pty: ptyProcess,
-      shell,
-      cwd,
+      shell: actualShell,
+      cwd: expandedCwd,
       createdAt: new Date(),
       lastActivity: new Date()
     };
 
     this.sessionStore.set(sessionId, session);
 
-    console.log(`[PTY] Created session ${sessionId} with shell ${shell}`);
+    console.log(`[PTY] Created session ${sessionId} with shell ${actualShell}`);
 
     return session;
   }

@@ -6,6 +6,7 @@ import { useSessionStore } from './store/sessionStore';
 import { WebSocketMessage } from '../../shared/types';
 
 function App() {
+  console.log('[App] Component render');
   const terminalRef = useRef<TerminalHandle>(null);
   const { isConnected, send, onMessage } = useWebSocket('ws://localhost:3000');
   const {
@@ -22,26 +23,29 @@ function App() {
 
   // Update connection status
   useEffect(() => {
+    console.log('[App] Connection effect running, isConnected:', isConnected, 'sessionId:', sessionId);
     setIsConnected(isConnected);
 
     // When connected, create or reconnect session
     if (isConnected && !sessionId) {
+      console.log('[App] Sending CREATE_SESSION');
       // Create new session
       send({
         type: 'CREATE_SESSION',
         payload: {
           shell: '/bin/zsh',
-          cwd: process.env.HOME || '~'
+          cwd: '~'  // Server will expand ~ to home directory
         }
       });
     } else if (isConnected && sessionId) {
+      console.log('[App] Sending RECONNECT_SESSION');
       // Reconnect to existing session
       send({
         type: 'RECONNECT_SESSION',
         payload: { sessionId }
       });
     }
-  }, [isConnected, sessionId, send, setIsConnected]);
+  }, [isConnected, sessionId]); // Remove send and setIsConnected from dependencies
 
   // Handle incoming messages
   useEffect(() => {
@@ -77,23 +81,29 @@ function App() {
 
   // Handle terminal input
   const handleInput = useCallback((data: string) => {
-    if (sessionId) {
+    // Use current sessionId from store, not from closure
+    const currentSessionId = useSessionStore(state => state.sessionId);
+
+    if (currentSessionId) {
       send({
         type: 'INPUT',
-        payload: { sessionId, data }
+        payload: { sessionId: currentSessionId, data }
       });
     }
-  }, [sessionId, send]);
+  }, []);
 
   // Handle terminal resize
   const handleResize = useCallback((cols: number, rows: number) => {
-    if (sessionId) {
+    // Use current sessionId from store, not from closure
+    const currentSessionId = useSessionStore(state => state.sessionId);
+
+    if (currentSessionId) {
       send({
         type: 'RESIZE',
-        payload: { sessionId, cols, rows }
+        payload: { sessionId: currentSessionId, cols, rows }
       });
     }
-  }, [sessionId, send]);
+  }, []);
 
   return (
     <div style={{
