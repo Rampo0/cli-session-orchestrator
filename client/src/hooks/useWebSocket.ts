@@ -6,25 +6,14 @@ export function useWebSocket(url: string) {
   const wsRef = useRef<WebSocket | null>(null);
   const messageHandlersRef = useRef<((message: WebSocketMessage) => void)[]>([]);
   const reconnectTimeoutRef = useRef<NodeJS.Timeout | null>(null);
-  const urlRef = useRef(url);
-
-  // Keep url ref updated
-  useEffect(() => {
-    urlRef.current = url;
-  }, [url]);
 
   const connect = useCallback(() => {
-    console.log('[useWebSocket] connect() called, current state:', wsRef.current?.readyState);
-
     if (wsRef.current?.readyState === WebSocket.OPEN) {
-      console.log('[useWebSocket] Already connected, skipping');
       return;
     }
 
-    console.log('[useWebSocket] Creating new WebSocket');
-    const ws = new WebSocket(urlRef.current);
+    const ws = new WebSocket(url);
 
-    // Attach event handlers OUTSIDE this function so they persist
     ws.onopen = () => {
       console.log('[WebSocket] Connected');
       setIsConnected(true);
@@ -55,7 +44,7 @@ export function useWebSocket(url: string) {
     };
 
     wsRef.current = ws;
-  }, []); // Remove url dependency
+  }, [url]);
 
   const send = useCallback((message: WebSocketMessage) => {
     if (wsRef.current?.readyState === WebSocket.OPEN) {
@@ -75,20 +64,17 @@ export function useWebSocket(url: string) {
   }, []);
 
   useEffect(() => {
-    console.log('[useWebSocket] useEffect running, calling connect()');
     connect();
 
     return () => {
-      console.log('[useWebSocket] Cleanup running');
       if (reconnectTimeoutRef.current) {
         clearTimeout(reconnectTimeoutRef.current);
       }
       if (wsRef.current) {
-        console.log('[useWebSocket] Closing WebSocket');
         wsRef.current.close();
       }
     };
-  }, []); // Empty array - only run once on mount
+  }, [connect]);
 
   return { isConnected, send, onMessage };
 }
