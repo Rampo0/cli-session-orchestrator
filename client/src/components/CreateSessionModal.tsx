@@ -1,10 +1,14 @@
 import { useState, FormEvent } from 'react';
+import { HistoryInput, saveToHistory } from './HistoryInput';
 
 interface CreateSessionModalProps {
   isOpen: boolean;
   onClose: () => void;
   onSubmit: (repoPath: string, branch: string, worktreeName: string) => Promise<void>;
 }
+
+const STORAGE_KEY_REPO = 'cli-session:repo-history';
+const STORAGE_KEY_BRANCH = 'cli-session:branch-history';
 
 export function CreateSessionModal({ isOpen, onClose, onSubmit }: CreateSessionModalProps) {
   const [repoPath, setRepoPath] = useState('');
@@ -26,6 +30,8 @@ export function CreateSessionModal({ isOpen, onClose, onSubmit }: CreateSessionM
 
     try {
       await onSubmit(repoPath, branch, worktreeName);
+      saveToHistory(STORAGE_KEY_REPO, repoPath);
+      saveToHistory(STORAGE_KEY_BRANCH, branch);
       setRepoPath('');
       setBranch('');
       setWorktreeName('');
@@ -55,17 +61,12 @@ export function CreateSessionModal({ isOpen, onClose, onSubmit }: CreateSessionM
             <label style={{ display: 'block', marginBottom: '4px', fontSize: '13px', color: '#aaa' }}>
               Repository Path
             </label>
-            <input
-              type="text"
+            <HistoryInput
               value={repoPath}
-              onChange={(e) => setRepoPath(e.target.value)}
+              onChange={setRepoPath}
+              storageKey={STORAGE_KEY_REPO}
               placeholder="/path/to/repository"
               required
-              style={{
-                width: '100%', padding: '8px 12px', backgroundColor: '#1e1e1e',
-                border: '1px solid #3d3d3d', borderRadius: '4px', color: '#fff',
-                fontSize: '14px', outline: 'none', boxSizing: 'border-box',
-              }}
             />
           </div>
 
@@ -73,17 +74,12 @@ export function CreateSessionModal({ isOpen, onClose, onSubmit }: CreateSessionM
             <label style={{ display: 'block', marginBottom: '4px', fontSize: '13px', color: '#aaa' }}>
               Branch Name
             </label>
-            <input
-              type="text"
+            <HistoryInput
               value={branch}
-              onChange={(e) => handleBranchChange(e.target.value)}
+              onChange={handleBranchChange}
+              storageKey={STORAGE_KEY_BRANCH}
               placeholder="feature/my-feature"
               required
-              style={{
-                width: '100%', padding: '8px 12px', backgroundColor: '#1e1e1e',
-                border: '1px solid #3d3d3d', borderRadius: '4px', color: '#fff',
-                fontSize: '14px', outline: 'none', boxSizing: 'border-box',
-              }}
             />
           </div>
 
