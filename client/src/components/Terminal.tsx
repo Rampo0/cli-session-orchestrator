@@ -4,7 +4,6 @@ import { Terminal as XTerm } from '@xterm/xterm';
 import { FitAddon } from '@xterm/addon-fit';
 import { WebLinksAddon } from '@xterm/addon-web-links';
 import '@xterm/xterm/css/xterm.css';
-import { useSessionStore } from '../store/sessionStore';
 
 interface TerminalProps {
   onInput: (data: string) => void;
@@ -18,7 +17,6 @@ export const Terminal = forwardRef<TerminalHandle, TerminalProps>(
     const fitAddonRef = useRef<FitAddon | null>(null);
     const onInputRef = useRef(onInput);
     const onResizeRef = useRef(onResize);
-    const sessionId = useSessionStore(state => state.sessionId);
 
     // Keep callback refs up to date without re-running the effect
     onInputRef.current = onInput;
@@ -86,12 +84,12 @@ export const Terminal = forwardRef<TerminalHandle, TerminalProps>(
       };
     }, []); // Empty deps — only run once on mount
 
-    // Focus terminal when session is ready
+    // Focus terminal on mount
     useEffect(() => {
-      if (sessionId && xtermRef.current) {
+      if (xtermRef.current) {
         xtermRef.current.focus();
       }
-    }, [sessionId]);
+    }, []);
 
     // Expose write method
     useImperativeHandle(ref, () => ({
