@@ -57,9 +57,10 @@ export function DiffPanel({ sessionId }: DiffPanelProps) {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', height: '100%', backgroundColor: '#1e1e1e' }}>
+      {/* Header bar */}
       <div style={{
         display: 'flex', alignItems: 'center', gap: '8px',
-        padding: '8px 12px', borderBottom: '1px solid #3d3d3d',
+        padding: '6px 12px', borderBottom: '1px solid #3d3d3d',
         backgroundColor: '#252525', flexShrink: 0,
       }}>
         <span style={{ fontSize: '13px', fontWeight: 600 }}>
@@ -84,21 +85,30 @@ export function DiffPanel({ sessionId }: DiffPanelProps) {
               color: '#fff', opacity: loadingFiles ? 0.6 : 1,
             }}
           >
-            {loadingFiles ? 'Refreshing...' : 'Refresh'}
+            {loadingFiles ? '...' : 'Refresh'}
           </button>
         </div>
       </div>
 
-      <div style={{ maxHeight: '200px', overflow: 'auto', borderBottom: '1px solid #3d3d3d', flexShrink: 0 }}>
-        <DiffFileList
-          files={files}
-          selectedFile={selectedFile}
-          onSelectFile={setSelectedFile}
-        />
-      </div>
+      {/* Content: file tree (left) + diff viewer (right) */}
+      <div style={{ flex: 1, display: 'flex', overflow: 'hidden' }}>
+        {/* File tree sidebar */}
+        <div style={{
+          width: '240px', minWidth: '180px', flexShrink: 0,
+          borderRight: '1px solid #3d3d3d', overflow: 'auto',
+          backgroundColor: '#1e1e1e',
+        }}>
+          <DiffFileList
+            files={files}
+            selectedFile={selectedFile}
+            onSelectFile={setSelectedFile}
+          />
+        </div>
 
-      <div style={{ flex: 1, overflow: 'hidden' }}>
-        <DiffViewer diff={fileDiff} loading={loadingDiff} />
+        {/* Diff viewer */}
+        <div style={{ flex: 1, overflow: 'hidden' }}>
+          <DiffViewer diff={fileDiff} loading={loadingDiff} />
+        </div>
       </div>
     </div>
   );

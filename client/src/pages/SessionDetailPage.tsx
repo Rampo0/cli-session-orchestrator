@@ -126,6 +126,7 @@ export function SessionDetailPage() {
 
       <div style={{ flex: 1, overflow: 'hidden' }}>
         <SplitPane
+          defaultSplit={40}
           left={
             <Terminal
               ref={terminalRef}
