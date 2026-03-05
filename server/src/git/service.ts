@@ -52,27 +52,60 @@ export class GitService {
     worktreePath: string,
     branch: string
   ): Promise<void> {
+    // Check if worktree path already exists on disk
+    if (fs.existsSync(worktreePath)) {
+      throw new Error(`Worktree path already exists: ${worktreePath}. Choose a different worktree name.`);
+    }
+
+    // Check if branch is already checked out in another worktree
+    try {
+      const { stdout } = await execFileAsync('git', [
+        '-C', repoPath, 'worktree', 'list', '--porcelain'
+      ]);
+      const lines = stdout.split('\n');
+      for (const line of lines) {
+        if (line === `branch refs/heads/${branch}`) {
+          throw new Error(`Branch "${branch}" is already checked out in another worktree. Use a different branch name.`);
+        }
+      }
+    } catch (err: any) {
+      if (err.message?.includes('already checked out')) throw err;
+      // Ignore other errors from worktree list
+    }
+
     const parentDir = path.dirname(worktreePath);
     if (!fs.existsSync(parentDir)) {
       fs.mkdirSync(parentDir, { recursive: true });
     }
 
-    try {
-      await execFileAsync('git', [
-        '-C', repoPath, 'worktree', 'add', worktreePath, '-b', branch
-      ]);
-    } catch (err: any) {
-      if (err.stderr?.includes('already exists')) {
-        try {
-          await execFileAsync('git', [
-            '-C', repoPath, 'worktree', 'add', worktreePath, branch
-          ]);
-        } catch (err2: any) {
-          throw new Error(`Failed to create worktree: ${err2.stderr || err2.message}`);
-        }
-      } else {
+    // Check if branch already exists
+    const branchExists = await this.branchExists(repoPath, branch);
+
+    if (branchExists) {
+      try {
+        await execFileAsync('git', [
+          '-C', repoPath, 'worktree', 'add', worktreePath, branch
+        ]);
+      } catch (err: any) {
         throw new Error(`Failed to create worktree: ${err.stderr || err.message}`);
       }
+    } else {
+      try {
+        await execFileAsync('git', [
+          '-C', repoPath, 'worktree', 'add', worktreePath, '-b', branch
+        ]);
+      } catch (err: any) {
+        throw new Error(`Failed to create worktree: ${err.stderr || err.message}`);
+      }
+    }
+  }
+
+  private async branchExists(repoPath: string, branch: string): Promise<boolean> {
+    try {
+      await execFileAsync('git', ['-C', repoPath, 'rev-parse', '--verify', branch]);
+      return true;
+    } catch {
+      return false;
     }
   }
 
