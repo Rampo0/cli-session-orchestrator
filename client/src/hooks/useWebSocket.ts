@@ -49,24 +49,8 @@ export function useWebSocket(url: string) {
   }, [url]);
 
   const send = useCallback((message: WebSocketMessage) => {
-    console.log("[send] Function called with message:", message.type);
-    console.log("[send] WebSocket readyState:", wsRef.current?.readyState);
-    console.log("[send] WebSocket.OPEN constant:", WebSocket.OPEN);
-    console.log("[send] Is connected?", wsRef.current?.readyState === WebSocket.OPEN);
-
     if (wsRef.current?.readyState === WebSocket.OPEN) {
-      try {
-        const jsonMessage = JSON.stringify(message);
-        console.log("[send] Sending JSON:", jsonMessage);
-        wsRef.current.send(jsonMessage);
-        console.log("[send] Message sent successfully");
-      } catch (error) {
-        console.error("[send] Error sending message:", error);
-        throw error;
-      }
-    } else {
-      const warning = `[WebSocket] Cannot send - not connected (readyState: ${wsRef.current?.readyState})`;
-      console.warn(warning);
+      wsRef.current.send(JSON.stringify(message));
     }
   }, []);
 

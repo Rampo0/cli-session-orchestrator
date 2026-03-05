@@ -6,3 +6,4 @@ dist/
 *.log
 .DS_Store
 CLAUDE.md
+testsprite_tests/

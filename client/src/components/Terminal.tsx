@@ -1,9 +1,9 @@
 // client/src/components/Terminal.tsx
 import { forwardRef, useImperativeHandle, useEffect, useRef } from 'react';
-import { Terminal as XTerm } from 'xterm';
-import { FitAddon } from 'xterm-addon-fit';
-import { WebLinksAddon } from 'xterm-addon-web-links';
-import 'xterm/css/xterm.css';
+import { Terminal as XTerm } from '@xterm/xterm';
+import { FitAddon } from '@xterm/addon-fit';
+import { WebLinksAddon } from '@xterm/addon-web-links';
+import '@xterm/xterm/css/xterm.css';
 import { useSessionStore } from '../store/sessionStore';
 
 interface TerminalProps {
@@ -16,7 +16,13 @@ export const Terminal = forwardRef<TerminalHandle, TerminalProps>(
     const terminalRef = useRef<HTMLDivElement>(null);
     const xtermRef = useRef<XTerm | null>(null);
     const fitAddonRef = useRef<FitAddon | null>(null);
+    const onInputRef = useRef(onInput);
+    const onResizeRef = useRef(onResize);
     const sessionId = useSessionStore(state => state.sessionId);
+
+    // Keep callback refs up to date without re-running the effect
+    onInputRef.current = onInput;
+    onResizeRef.current = onResize;
 
     useEffect(() => {
       if (!terminalRef.current || xtermRef.current) return;
@@ -44,17 +50,26 @@ export const Terminal = forwardRef<TerminalHandle, TerminalProps>(
 
       // Open terminal
       xterm.open(terminalRef.current);
-      fitAddon.fit();
+
+      // Fit after open — use requestAnimationFrame to ensure layout is ready
+      requestAnimationFrame(() => {
+        fitAddon.fit();
+        onResizeRef.current(xterm.cols, xterm.rows);
+      });
 
       // Handle input
       xterm.onData((data) => {
-        onInput(data);
+        onInputRef.current(data);
       });
 
       // Handle resize
       const handleResize = () => {
-        fitAddon.fit();
-        onResize(xterm.cols, xterm.rows);
+        try {
+          fitAddon.fit();
+          onResizeRef.current(xterm.cols, xterm.rows);
+        } catch (e) {
+          // Ignore fit errors during resize
+        }
       };
 
       window.addEventListener('resize', handleResize);
@@ -63,14 +78,13 @@ export const Terminal = forwardRef<TerminalHandle, TerminalProps>(
       xtermRef.current = xterm;
       fitAddonRef.current = fitAddon;
 
-      // Initial resize notification
-      onResize(xterm.cols, xterm.rows);
-
       return () => {
         window.removeEventListener('resize', handleResize);
         xterm.dispose();
+        xtermRef.current = null;
+        fitAddonRef.current = null;
       };
-    }, [onInput, onResize]);
+    }, []); // Empty deps — only run once on mount
 
     // Focus terminal when session is ready
     useEffect(() => {

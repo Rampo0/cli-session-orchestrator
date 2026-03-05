@@ -13,8 +13,6 @@ export class WebSocketHandler {
     let currentSessionId: string | null = null;
 
     ws.on("message", (data: string) => {
-      console.log("terima msg: ", data);
-
       try {
         const message: WebSocketMessage = JSON.parse(data.toString());
         this.handleMessage(ws, message, (sessionId) => {
@@ -41,7 +39,6 @@ export class WebSocketHandler {
     message: WebSocketMessage,
     setCurrentSession: (id: string) => void,
   ): void {
-    console.log(message);
     switch (message.type) {
       case "CREATE_SESSION":
         this.handleCreateSession(ws, message.payload, setCurrentSession);
@@ -138,6 +135,9 @@ export class WebSocketHandler {
       sessionId: session.id,
       cwd: session.cwd,
     });
+
+    // Send a newline to trigger the shell to re-print its prompt
+    session.pty.write("\n");
 
     console.log(`[WebSocket] Reconnected to session ${session.id}`);
   }

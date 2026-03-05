@@ -22,40 +22,22 @@ function App() {
 
   // Update connection status
   useEffect(() => {
-    console.log("isConnected: ", isConnected)
-    console.log("sessionId: ", sessionId)
     setIsConnected(isConnected);
 
-    console.log((isConnected && ( sessionId == null || sessionId =="")))
-
-    // When connected, create or reconnect session
     if (isConnected && !sessionId) {
-      console.log("SENDING TO: ", sessionId)
-      console.log("About to call send()")
-
-      try {
-        // Create new session
-        send({
-          type: 'CREATE_SESSION',
-          payload: {
-            shell: '/bin/zsh',
-            cwd: '~'
-          }
-        });
-
-        console.log("send() returned successfully")
-        console.log("SENDING TO: ", sessionId)
-      } catch (error) {
-        console.error("send() threw an error:", error)
-      }
+      send({
+        type: 'CREATE_SESSION',
+        payload: {
+          shell: '/bin/zsh',
+          cwd: '~'
+        }
+      });
     } else if (isConnected && sessionId) {
-      // Reconnect to existing session
       send({
         type: 'RECONNECT_SESSION',
         payload: { sessionId }
       });
     }
-
   }, [isConnected]);
 
   // Handle incoming messages
