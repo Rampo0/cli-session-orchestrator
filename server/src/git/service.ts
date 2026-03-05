@@ -1,8 +1,13 @@
-import { execFile } from 'child_process';
-import { promisify } from 'util';
-import * as path from 'path';
-import * as fs from 'fs';
-import { DiffFile, DiffFileStatus, DiffResult, FileDiffResult } from '../../../shared/types';
+import { execFile } from "child_process";
+import { promisify } from "util";
+import * as path from "path";
+import * as fs from "fs";
+import {
+  DiffFile,
+  DiffFileStatus,
+  DiffResult,
+  FileDiffResult,
+} from "../../../shared/types";
 
 const execFileAsync = promisify(execFile);
 
@@ -15,7 +20,7 @@ export class GitService {
     }
 
     try {
-      await execFileAsync('git', ['-C', repoPath, 'rev-parse', '--git-dir']);
+      await execFileAsync("git", ["-C", repoPath, "rev-parse", "--git-dir"]);
     } catch {
       throw new Error(`Not a git repository: ${repoPath}`);
     }
@@ -23,54 +28,62 @@ export class GitService {
 
   async getDefaultBranch(repoPath: string): Promise<string> {
     try {
-      const { stdout } = await execFileAsync('git', [
-        '-C', repoPath, 'symbolic-ref', 'refs/remotes/origin/HEAD'
+      const { stdout } = await execFileAsync("git", [
+        "-C",
+        repoPath,
+        "symbolic-ref",
+        "refs/remotes/origin/HEAD",
       ]);
       const ref = stdout.trim();
-      return ref.replace('refs/remotes/origin/', '');
+      return ref.replace("refs/remotes/origin/", "");
     } catch {
       // Fallback: check if main or master exists locally
     }
 
     try {
-      await execFileAsync('git', ['-C', repoPath, 'rev-parse', '--verify', 'main']);
-      return 'main';
+      await execFileAsync("git", [
+        "-C",
+        repoPath,
+        "rev-parse",
+        "--verify",
+        "main",
+      ]);
+      return "main";
     } catch {
       // try master
     }
 
     try {
-      await execFileAsync('git', ['-C', repoPath, 'rev-parse', '--verify', 'master']);
-      return 'master';
+      await execFileAsync("git", [
+        "-C",
+        repoPath,
+        "rev-parse",
+        "--verify",
+        "master",
+      ]);
+      return "master";
     } catch {
-      throw new Error('Could not detect default branch. No main or master branch found.');
+      throw new Error(
+        "Could not detect default branch. No main or master branch found.",
+      );
     }
   }
 
   async createWorktree(
     repoPath: string,
     worktreePath: string,
-    branch: string
+    branch: string,
   ): Promise<void> {
-    // Check if worktree path already exists on disk
+    // If worktree already exists at this path, reuse it
     if (fs.existsSync(worktreePath)) {
-      throw new Error(`Worktree path already exists: ${worktreePath}. Choose a different worktree name.`);
-    }
-
-    // Check if branch is already checked out in another worktree
-    try {
-      const { stdout } = await execFileAsync('git', [
-        '-C', repoPath, 'worktree', 'list', '--porcelain'
-      ]);
-      const lines = stdout.split('\n');
-      for (const line of lines) {
-        if (line === `branch refs/heads/${branch}`) {
-          throw new Error(`Branch "${branch}" is already checked out in another worktree. Use a different branch name.`);
-        }
+      const isWorktree = await this.isExistingWorktree(repoPath, worktreePath);
+      if (isWorktree) {
+        console.log(`[Git] Reusing existing worktree at ${worktreePath}`);
+        return;
       }
-    } catch (err: any) {
-      if (err.message?.includes('already checked out')) throw err;
-      // Ignore other errors from worktree list
+      throw new Error(
+        `Path already exists but is not a git worktree: ${worktreePath}`,
+      );
     }
 
     const parentDir = path.dirname(worktreePath);
@@ -81,28 +94,64 @@ export class GitService {
     // Check if branch already exists
     const branchExists = await this.branchExists(repoPath, branch);
 
-    if (branchExists) {
-      try {
-        await execFileAsync('git', [
-          '-C', repoPath, 'worktree', 'add', worktreePath, branch
+    try {
+      if (branchExists) {
+        await execFileAsync("git", [
+          "-C",
+          repoPath,
+          "worktree",
+          "add",
+          worktreePath,
+          branch,
         ]);
-      } catch (err: any) {
-        throw new Error(`Failed to create worktree: ${err.stderr || err.message}`);
-      }
-    } else {
-      try {
-        await execFileAsync('git', [
-          '-C', repoPath, 'worktree', 'add', worktreePath, '-b', branch
+      } else {
+        await execFileAsync("git", [
+          "-C",
+          repoPath,
+          "worktree",
+          "add",
+          worktreePath,
+          "-b",
+          branch,
         ]);
-      } catch (err: any) {
-        throw new Error(`Failed to create worktree: ${err.stderr || err.message}`);
       }
+    } catch (err: any) {
+      throw new Error(
+        `Failed to create worktree: ${err.stderr || err.message}`,
+      );
     }
   }
 
-  private async branchExists(repoPath: string, branch: string): Promise<boolean> {
+  private async isExistingWorktree(
+    repoPath: string,
+    worktreePath: string,
+  ): Promise<boolean> {
     try {
-      await execFileAsync('git', ['-C', repoPath, 'rev-parse', '--verify', branch]);
+      const { stdout } = await execFileAsync("git", [
+        "-C",
+        repoPath,
+        "worktree",
+        "list",
+        "--porcelain",
+      ]);
+      return stdout.includes(`worktree ${worktreePath}`);
+    } catch {
+      return false;
+    }
+  }
+
+  private async branchExists(
+    repoPath: string,
+    branch: string,
+  ): Promise<boolean> {
+    try {
+      await execFileAsync("git", [
+        "-C",
+        repoPath,
+        "rev-parse",
+        "--verify",
+        branch,
+      ]);
       return true;
     } catch {
       return false;
@@ -111,32 +160,43 @@ export class GitService {
 
   async removeWorktree(repoPath: string, worktreePath: string): Promise<void> {
     try {
-      await execFileAsync('git', [
-        '-C', repoPath, 'worktree', 'remove', worktreePath, '--force'
+      await execFileAsync("git", [
+        "-C",
+        repoPath,
+        "worktree",
+        "remove",
+        worktreePath,
+        "--force",
       ]);
     } catch (err: any) {
-      console.warn(`[Git] Failed to remove worktree: ${err.stderr || err.message}`);
+      console.warn(
+        `[Git] Failed to remove worktree: ${err.stderr || err.message}`,
+      );
     }
   }
 
   async getChangedFiles(
     repoPath: string,
     defaultBranch: string,
-    branch: string
+    branch: string,
   ): Promise<DiffResult> {
     try {
-      const { stdout } = await execFileAsync('git', [
-        '-C', repoPath, 'diff', '--name-status', `${defaultBranch}...${branch}`
+      const { stdout } = await execFileAsync("git", [
+        "-C",
+        repoPath,
+        "diff",
+        "--name-status",
+        `${defaultBranch}...${branch}`,
       ]);
 
       const files: DiffFile[] = stdout
         .trim()
-        .split('\n')
+        .split("\n")
         .filter((line) => line.length > 0)
         .map((line) => {
-          const parts = line.split('\t');
+          const parts = line.split("\t");
           const status = parts[0].charAt(0) as DiffFileStatus;
-          if (status === 'R' || status === 'C') {
+          if (status === "R" || status === "C") {
             return { status, oldPath: parts[1], path: parts[2] };
           }
           return { status, path: parts[1] };
@@ -152,29 +212,34 @@ export class GitService {
     repoPath: string,
     defaultBranch: string,
     branch: string,
-    filePath: string
+    filePath: string,
   ): Promise<FileDiffResult> {
     try {
-      const { stdout } = await execFileAsync('git', [
-        '-C', repoPath, 'diff', `${defaultBranch}...${branch}`, '--', filePath
+      const { stdout } = await execFileAsync("git", [
+        "-C",
+        repoPath,
+        "diff",
+        `${defaultBranch}...${branch}`,
+        "--",
+        filePath,
       ]);
 
-      if (stdout.includes('Binary files')) {
-        return { patch: '', isBinary: true, isTruncated: false };
+      if (stdout.includes("Binary files")) {
+        return { patch: "", isBinary: true, isTruncated: false };
       }
 
-      const lines = stdout.split('\n');
+      const lines = stdout.split("\n");
       if (lines.length > MAX_DIFF_LINES) {
         return {
-          patch: lines.slice(0, MAX_DIFF_LINES).join('\n'),
+          patch: lines.slice(0, MAX_DIFF_LINES).join("\n"),
           isBinary: false,
-          isTruncated: true
+          isTruncated: true,
         };
       }
 
       return { patch: stdout, isBinary: false, isTruncated: false };
     } catch {
-      return { patch: '', isBinary: false, isTruncated: false };
+      return { patch: "", isBinary: false, isTruncated: false };
     }
   }
 }
