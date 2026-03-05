@@ -2,7 +2,7 @@ import WebSocket from 'ws';
 import { PTYManager } from '../pty/manager';
 import { SessionStore } from '../session/store';
 import { WebSocketMessage } from './types';
-import { sessionToInfo } from '../session/types';
+import { sessionToInfo, getBufferedOutput } from '../session/types';
 
 export class WebSocketHandler {
   private clients: Set<WebSocket> = new Set();
@@ -95,6 +95,12 @@ export class WebSocketHandler {
       return;
     }
 
+    // Replay buffered output first
+    const buffered = getBufferedOutput(session);
+    if (buffered) {
+      this.sendOutput(ws, session.id, buffered);
+    }
+
     // Reconnect to PTY output
     this.attachSessionToSocket(ws, session.id);
 
@@ -103,8 +109,6 @@ export class WebSocketHandler {
       ...sessionToInfo(session),
     });
 
-    // Trigger prompt
-    session.pty.write('\n');
     console.log(`[WebSocket] Reconnected to session ${session.id}`);
   }
 

@@ -1,6 +1,8 @@
 import * as pty from 'node-pty';
 import { SessionStatus, SessionInfo } from '../../../shared/types';
 
+const MAX_SCROLLBACK_BYTES = 512 * 1024; // 512KB buffer limit
+
 export interface Session {
   id: string;
   pty: pty.IPty;
@@ -13,6 +15,23 @@ export interface Session {
   createdAt: Date;
   lastActivity: Date;
   lastOutputAt: Date;
+  outputBuffer: string[];
+  outputBufferSize: number;
+}
+
+export function appendToBuffer(session: Session, data: string): void {
+  session.outputBuffer.push(data);
+  session.outputBufferSize += data.length;
+
+  // Trim buffer if it exceeds the limit
+  while (session.outputBufferSize > MAX_SCROLLBACK_BYTES && session.outputBuffer.length > 1) {
+    const removed = session.outputBuffer.shift()!;
+    session.outputBufferSize -= removed.length;
+  }
+}
+
+export function getBufferedOutput(session: Session): string {
+  return session.outputBuffer.join('');
 }
 
 const IDLE_THRESHOLD_MS = 5000;

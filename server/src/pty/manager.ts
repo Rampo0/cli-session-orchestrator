@@ -1,6 +1,6 @@
 import * as pty from 'node-pty';
 import { v4 as uuidv4 } from 'uuid';
-import { Session } from '../session/types';
+import { Session, appendToBuffer } from '../session/types';
 import { SessionStore } from '../session/store';
 import { GitService } from '../git/service';
 import { CreateSessionRequest } from '../../../shared/types';
@@ -52,7 +52,14 @@ export class PTYManager {
       createdAt: now,
       lastActivity: now,
       lastOutputAt: now,
+      outputBuffer: [],
+      outputBufferSize: 0,
     };
+
+    // Buffer all PTY output for history replay
+    ptyProcess.onData((data) => {
+      appendToBuffer(session, data);
+    });
 
     this.sessionStore.set(sessionId, session);
     console.log(`[PTY] Created session ${sessionId} for ${worktreeName} (${branch})`);
