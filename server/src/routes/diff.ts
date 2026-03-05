@@ -16,9 +16,8 @@ export function createDiffRoutes(sessionStore: SessionStore): Router {
 
     try {
       const result = await gitService.getChangedFiles(
-        session.repoPath,
+        session.worktreePath,
         session.defaultBranch,
-        session.branch
       );
       res.json(result);
     } catch (err: any) {
@@ -42,9 +41,8 @@ export function createDiffRoutes(sessionStore: SessionStore): Router {
 
     try {
       const result = await gitService.getFileDiff(
-        session.repoPath,
+        session.worktreePath,
         session.defaultBranch,
-        session.branch,
         filePath
       );
       res.json(result);

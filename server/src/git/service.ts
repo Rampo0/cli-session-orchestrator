@@ -176,17 +176,16 @@ export class GitService {
   }
 
   async getChangedFiles(
-    repoPath: string,
+    worktreePath: string,
     defaultBranch: string,
-    branch: string,
   ): Promise<DiffResult> {
     try {
       const { stdout } = await execFileAsync("git", [
         "-C",
-        repoPath,
+        worktreePath,
         "diff",
         "--name-status",
-        `${defaultBranch}...${branch}`,
+        defaultBranch,
       ]);
 
       const files: DiffFile[] = stdout
@@ -209,17 +208,16 @@ export class GitService {
   }
 
   async getFileDiff(
-    repoPath: string,
+    worktreePath: string,
     defaultBranch: string,
-    branch: string,
     filePath: string,
   ): Promise<FileDiffResult> {
     try {
       const { stdout } = await execFileAsync("git", [
         "-C",
-        repoPath,
+        worktreePath,
         "diff",
-        `${defaultBranch}...${branch}`,
+        defaultBranch,
         "--",
         filePath,
       ]);
