@@ -180,7 +180,8 @@ export class GitService {
     defaultBranch: string,
   ): Promise<DiffResult> {
     try {
-      const { stdout } = await execFileAsync("git", [
+      // Get committed + uncommitted changes vs default branch using diff
+      const { stdout: diffOutput } = await execFileAsync("git", [
         "-C",
         worktreePath,
         "diff",
@@ -188,18 +189,40 @@ export class GitService {
         defaultBranch,
       ]);
 
-      const files: DiffFile[] = stdout
-        .trim()
-        .split("\n")
-        .filter((line) => line.length > 0)
-        .map((line) => {
+      // Also get untracked files via git ls-files
+      const { stdout: untrackedOutput } = await execFileAsync("git", [
+        "-C",
+        worktreePath,
+        "ls-files",
+        "--others",
+        "--exclude-standard",
+      ]);
+
+      const files: DiffFile[] = [];
+
+      // Parse tracked changes (committed + staged + unstaged vs default branch)
+      if (diffOutput.trim()) {
+        for (const line of diffOutput.trim().split("\n")) {
+          if (!line) continue;
           const parts = line.split("\t");
           const status = parts[0].charAt(0) as DiffFileStatus;
           if (status === "R" || status === "C") {
-            return { status, oldPath: parts[1], path: parts[2] };
+            files.push({ status, oldPath: parts[1], path: parts[2] });
+          } else {
+            files.push({ status, path: parts[1] });
           }
-          return { status, path: parts[1] };
-        });
+        }
+      }
+
+      // Add untracked files as "Added"
+      if (untrackedOutput.trim()) {
+        const trackedPaths = new Set(files.map((f) => f.path));
+        for (const filePath of untrackedOutput.trim().split("\n")) {
+          if (filePath && !trackedPaths.has(filePath)) {
+            files.push({ status: "A", path: filePath });
+          }
+        }
+      }
 
       return { files };
     } catch {
@@ -213,14 +236,32 @@ export class GitService {
     filePath: string,
   ): Promise<FileDiffResult> {
     try {
-      const { stdout } = await execFileAsync("git", [
-        "-C",
-        worktreePath,
-        "diff",
-        defaultBranch,
-        "--",
-        filePath,
-      ]);
+      // Diff working tree (committed + uncommitted) against default branch
+      let stdout = "";
+      try {
+        const result = await execFileAsync("git", [
+          "-C",
+          worktreePath,
+          "diff",
+          defaultBranch,
+          "--",
+          filePath,
+        ]);
+        stdout = result.stdout;
+      } catch {
+        // May fail for untracked files not known to default branch
+      }
+
+      // If no diff output, file might be untracked (new file not in default branch)
+      if (!stdout) {
+        const fullPath = path.join(worktreePath, filePath);
+        if (fs.existsSync(fullPath)) {
+          const content = fs.readFileSync(fullPath, "utf-8");
+          const lines = content.split("\n");
+          const addedLines = lines.map((l) => `+${l}`).join("\n");
+          stdout = `--- /dev/null\n+++ b/${filePath}\n@@ -0,0 +1,${lines.length} @@\n${addedLines}`;
+        }
+      }
 
       if (stdout.includes("Binary files")) {
         return { patch: "", isBinary: true, isTruncated: false };
